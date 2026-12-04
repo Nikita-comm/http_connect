@@ -3,6 +3,7 @@
         {
             "name": "GCC x64",
             "compilerPath": "${workspaceFolder}/tools/win64-20.0/bin/gcc.exe",
+            "configurationProvider": "ms-vscode.makefile-tools",
             "intelliSenseMode": "windows-gcc-x64"
         }
     ],
