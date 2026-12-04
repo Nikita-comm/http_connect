@@ -1,0 +1,10 @@
+{
+    "configurations": [
+        {
+            "name": "GCC x64",
+            "compilerPath": "${workspaceFolder}/tools/win64-20.0/bin/gcc.exe",
+            "intelliSenseMode": "windows-gcc-x64"
+        }
+    ],
+    "version": 4
+}
