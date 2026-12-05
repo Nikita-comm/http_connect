@@ -1,14 +1,11 @@
 ######################################################################
 #-------------------- Пользовательские настроики --------------------#
 
-# Путь до инструментов #
-TOOLS_PATH = $(CURDIR)/tools/win64-20.0/bin
-
 # Используемый компилятор #
-CC         = $(TOOLS_PATH)/gcc.exe
-CC_OBJCOPY = $(TOOLS_PATH)/objcopy.exe
-CC_OBJDUMP = $(TOOLS_PATH)/objdump.exe
-CC_GDB     = $(TOOLS_PATH)/gdb.exe
+CC         = gcc
+CC_OBJCOPY = objcopy
+CC_OBJDUMP = objdump
+CC_GDB     = gdb
 
 # Подключаемые директории #
 PATH_SRC    := source
@@ -25,7 +22,7 @@ PATH_BUILD = build
 PATH_OUT   = output
 
 # Наименование выходных файлов #
-OUT_FILES = output.exe
+OUT_FILES = server
 
 # Флаги компиляции #
 CFLAGS_CROSS = 
@@ -36,14 +33,21 @@ CFLAGS_DEF   =
 CFLAGS = $(CFLAGS_DEF) $(CFLAGS_WARN) $(CFLAGS_ERR) \
          -std=c17 -g $(CFLAGS_CROSS)
 
+
+MHD_PREFIX ?= $(HOME)/.local/opt/libmicrohttpd-http
+PATH_INC := include $(MHD_PREFIX)/include
+
+# Флаги линковки #
+LDFLAGS = -static $(MHD_PREFIX)/lib/libmicrohttpd.a -pthread
+
 #--------------------------------------------------------------------#
 ######################################################################
 
 
 
-RM    = $(TOOLS_PATH)/rm.exe
-MKDIR = $(TOOLS_PATH)/mkdir.exe
-TOUCH = $(TOOLS_PATH)/touch.exe
+RM         := rm
+MKDIR      := mkdir
+TOUCH      := touch
 
 .PHONY: all clean build
 .IGNORE: clean
@@ -68,21 +72,9 @@ OBJ_C   := $(patsubst %.c,$(PATH_BUILD)/%.o,$(filter %.c,$(SRC)))
 OBJ_S   := $(patsubst %.s,$(PATH_BUILD)/%.o,$(filter %.s,$(SRC)))
 OBJ_ASM := $(patsubst %.asm,$(PATH_BUILD)/%.o,$(filter %.asm,$(SRC)))
 OBJ      = $(OBJ_C) $(OBJ_S) $(OBJ_ASM)
-OUT = $(PATH_OUT)/$(OUT_FILES)
-#OUT      = $(PATH_OUT)/$(OUT_FILES).elf \
-#           $(PATH_OUT)/$(OUT_FILES).bin \
-#           $(PATH_OUT)/$(OUT_FILES).fsbl \
-#           $(PATH_OUT)/$(OUT_FILES).fsbl.hex \
-#           $(PATH_OUT)/$(OUT_FILES)_listing.txt
+OUT      = $(PATH_OUT)/$(OUT_FILES)
 
-#--- Подключение библиотеки ---#
-#include $(PATH_LIB)/Make_lib.mk
-#PATH_INC += $(LIB_PATH_INC)
-#INC      += $(LIB_INC)
-#STATIC   += $(LIB_STATIC)
-#LINK     += $(LIB_LINK)
-################################
-
+# Временная метка для обновления Makefile #
 .makefile.stamp: Makefile
 	$(MAKE) clean
 	@ $(TOUCH) $@
@@ -93,52 +85,13 @@ build: .makefile.stamp $(OUT)
 $(OBJ_C): $(PATH_BUILD)/%.o: %.c $(INC)
 	@ $(MKDIR) -p $(@D)
 	$(CC) -c -o $@ $< $(patsubst %,-I %,$(PATH_INC)) $(CFLAGS)
-$(OBJ_S): $(PATH_BUILD)/%.o: %.s $(INC)
-	@ $(MKDIR) -p $(@D)
-	$(CC) -c -o $@ $< $(patsubst %,-I %,$(PATH_INC)) $(CFLAGS)
-$(OBJ_ASM): $(PATH_BUILD)/%.o: %.asm $(INC)
-	@ $(MKDIR) -p $(@D)
-	$(CC) -c -o $@ $< $(patsubst %,-I %,$(PATH_INC)) $(CFLAGS)
-
-# Линковка, получение ELF-файла #
-$(filter %.elf,$(OUT)): $(OBJ) $(LIB_OBJ) $(LINK) $(STATIC)
-	@ $(MKDIR) -p $(@D)
-	$(CC) $(filter %.o,$^) -o $@ $(patsubst %.ld,-T %.ld,$(LINK)) $(CFLAGS)
 
 # Линковка, получение EXE-файла #
-$(filter %.exe,$(OUT)): $(OBJ) $(LIB_OBJ) $(LINK) $(STATIC)
+$(OUT): $(OBJ) $(LIB_OBJ) $(LINK) $(STATIC)
 	@ $(MKDIR) -p $(@D)
-	$(CC) $(filter %.o,$^) -o $@ $(patsubst %.ld,-T %.ld,$(LINK)) $(CFLAGS)
+	$(CC) $(filter %.o,$^) -o $@ $(patsubst %.ld,-T %.ld,$(LINK)) $(CFLAGS) $(LDFLAGS)
 
 # Получение листинг-файла #
 $(filter %_listing.txt,$(OUT)): $(filter %.elf,$(OUT))
 	@ $(MKDIR) -p $(@D)
 	$(CC_OBJDUMP) -S -d -F $^ > $@
-
-# Получение BIN-файла #
-$(filter %.bin,$(OUT)): $(filter %.elf,$(OUT))
-	@ $(MKDIR) -p $(@D)
-	$(CC_OBJCOPY) -O binary $^ $@
-
-# Получение FSBL-файла #
-$(filter %.fsbl,$(OUT)): $(filter %.elf,$(OUT))
-	@ $(MKDIR) -p $(@D)
-	python $(PATH_LIB)/make_fsbl.py .
-
-# Получение HEX-файла #
-$(filter %.hex,$(OUT)): $(filter %.fsbl,$(OUT)) $(filter %.elf,$(OUT))
-	@ $(MKDIR) -p $(@D)
-	$(CC_OBJCOPY) --srec-forceS3 --srec-len=16 -I binary -O srec $< $@
-
-
-
-
-
-
-
-
-
-
-
-################################################################################
-# Продолжение после строки 132 за пределами кадра Make1.jpg.

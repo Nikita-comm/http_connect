@@ -5,13 +5,13 @@
             "name": "Run",
             "type": "cppdbg",
             "request": "launch",
-            "program": "${workspaceFolder}\\output\\output.exe",
-            "args": [],
+            "program": "${workspaceFolder}\\output\\server",
+            "args": ["127.0.0.1", "8080"],
             "cwd": "${workspaceFolder}",
             "stopAtEntry": false,
             "externalConsole": true,
             "MIMode": "gdb",
-            "miDebuggerPath": "${workspaceFolder}/tools/win64-20.0/bin/gdb.exe",
+            "miDebuggerPath": "/usr/bin/gdb",
             "preLaunchTask": "Build"
         }
     ]
