@@ -1,8 +1,20 @@
-Сборка программы сервера происходит командой:
+## Установка
 
+Установка зависимостей в Ubuntu
+
+Установка GCC, Make и библиотеки Jansson
+sudo apt install build-essential libjansson-dev libmicrohttpd-dev
+
+
+
+## Сборка
+
+Сборка программы сервера происходит командой:
 make build
 
 
+
+## Запуск
 
 Запуск сервера происходит командой:
 ./output/server "IP сервера" 8080

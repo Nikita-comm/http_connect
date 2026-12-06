@@ -38,7 +38,7 @@ MHD_PREFIX ?= $(HOME)/.local/opt/libmicrohttpd-http
 PATH_INC := include $(MHD_PREFIX)/include
 
 # Флаги линковки #
-LDFLAGS = -static $(MHD_PREFIX)/lib/libmicrohttpd.a -pthread
+LDFLAGS = -pthread -lmicrohttpd -l:libjansson.a
 
 #--------------------------------------------------------------------#
 ######################################################################
