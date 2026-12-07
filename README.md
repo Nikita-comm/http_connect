@@ -2,25 +2,39 @@
 
 Установка зависимостей в Ubuntu
 
-Установка GCC, Make и библиотеки Jansson
-sudo apt install build-essential libjansson-dev libmicrohttpd-dev
+Установка зависимостей
+```bash
+sudo apt install build-essential libjansson-dev libmicrohttpd-dev libcurl4-openssl-dev iputils-ping curl
+```
 
 
 
 ## Сборка
 
 Сборка программы сервера происходит командой:
+```bash
 make build
+```
+
+Для сервера папка сборки: http_connect/server
+Для клиента папка сборки: http_connect/client
 
 
 
 ## Запуск
 
 Запуск сервера происходит командой:
-./output/server "IP сервера" 8080
+./server "IP сервера" 8080
+
+Запуск клиента происходит командой:
+./client "IP сервера" 8080 x y
+x - число операций
+y - величина прибавки счётчика от 1 до 100
 
 Если запуск клиента и серверна на одном устройстве, достаточно указать IP вашего устройсва
 Ваш IP можно узнать командой:
 ```bash
 ip -br -4 addr show scope global
 ```
+
+Если порт 8080 недоступен, можно использовать другой, но одинаковый для запуска клиента и сервера

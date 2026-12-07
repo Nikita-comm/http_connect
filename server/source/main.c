@@ -46,7 +46,7 @@ int main( int argc, char **argv )
     };
 
     /* Запуск процесса сервера */
-    MHD_start_daemon(
+    struct MHD_Daemon *daemon = MHD_start_daemon(
         /* MHD_NO_FLAG */ MHD_USE_INTERNAL_POLLING_THREAD,
         0, NULL, NULL,
         reply, NULL,
@@ -56,7 +56,12 @@ int main( int argc, char **argv )
         MHD_OPTION_END
     );
 
-    while ( 1U ) {
+    if ( daemon == NULL ) {
+        printf("Server start failed\n");
+        status_execute = ERROR;
+    } else {
+        getchar();
+        MHD_stop_daemon(daemon);
     }
 
     return status_execute;

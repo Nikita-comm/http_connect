@@ -1,3 +1,5 @@
-output
-build
+server/output
+client/output
+server/build
+client/build
 *.txt

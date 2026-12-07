@@ -102,7 +102,7 @@ static enum MHD_Result response_formation( struct MHD_Connection *connection, co
  * @param data_json - указатель на структуру JSON
  * @param field     - указатель на название числового поля JSON
  * @param value     - указатель на переменную, куда положить результат
- * @return 
+ * @return статус выполнения программы
  */
 static unsigned int json_parsing ( const json_t *data_json, const char *field, int *value )
 {
@@ -113,7 +113,8 @@ static unsigned int json_parsing ( const json_t *data_json, const char *field, i
         json_t *object_json = json_object_get(data_json, field);
         if ( json_is_integer(object_json) ) {
             value_temp = json_integer_value(object_json);
-            if ( value_temp & ~((json_int_t) 0xFFFFFFFF) ) {
+            /* Проверка выхода числа за границу 32 бит */
+            if ( value_temp & ~((json_int_t) 0x7FFFFFFF) ) {
                 status_execute = MHD_HTTP_BAD_REQUEST;
             } else {
                 *value = (int) value_temp;
@@ -200,7 +201,7 @@ enum MHD_Result reply (
         /* Приняты все данные */
         } else if ( (*upload_data_size == 0) && (*req_cls != NULL) ) {
 
-            /* Получение необходимых данных из JSON форммата */
+            /* Получение необходимых данных из JSON формата */
             int value = 0;
             json_t *data_json = json_loadb(buffer_reply.data, buffer_reply.data_size, 0, NULL);
             if ( buffer_reply.status == MHD_HTTP_OK ) {
