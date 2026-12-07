@@ -1,16 +1,10 @@
 #include <stdio.h>
-#include <pthread.h>
 #include <microhttpd.h>
 #include <string.h>
 #include <arpa/inet.h>
 #include "server.h"
 #include "os_dev.h"
 #include "ascii_work.h"
-
-void worker_thread( void )
-{
-
-}
 
 int main( int argc, char **argv )
 {
@@ -47,12 +41,16 @@ int main( int argc, char **argv )
 
     /* Запуск процесса сервера */
     struct MHD_Daemon *daemon = MHD_start_daemon(
-        /* MHD_NO_FLAG */ MHD_USE_INTERNAL_POLLING_THREAD,
+        MHD_USE_INTERNAL_POLLING_THREAD |
+        MHD_USE_THREAD_PER_CONNECTION,
         0, NULL, NULL,
         reply, NULL,
         MHD_OPTION_SOCK_ADDR_LEN,
         (socklen_t)sizeof(server_addr),
         (const struct sockaddr *)&server_addr,
+        MHD_OPTION_NOTIFY_COMPLETED,
+        request_completed,
+        NULL,
         MHD_OPTION_END
     );
 

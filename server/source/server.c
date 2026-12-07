@@ -1,8 +1,9 @@
 #include "server.h"
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <jansson.h>
-#include "os_dev.h"
+#include <pthread.h>
 
 #define DELTA_MAX ( 100 )
 #define DELTA_MIN ( 1 )
@@ -19,6 +20,8 @@ typedef struct {
 static int value = 0;
 static int version = 0;
 
+static pthread_mutex_t counter_mutex = PTHREAD_MUTEX_INITIALIZER;
+
 /**
  * @brief Функция суммирования значения счётчика
  *        с показанием пользователя
@@ -30,7 +33,7 @@ static int version = 0;
  */
 static unsigned int value_add ( const int delta_p )
 {
-    unsigned int status_execute = MHD_HTTP_OK;
+    int status_execute = MHD_HTTP_OK;
 
     /* Проверка входных параметров */
     if ( (delta_p < DELTA_MIN) || (delta_p > DELTA_MAX) ) {
@@ -130,6 +133,25 @@ static unsigned int json_parsing ( const json_t *data_json, const char *field, i
 }
 
 /**
+ * @brief Функция обработк заверешния соединения с клиентом
+ * 
+ * @param cls        - указатель на данные, переданные программой
+ * @param connection - указатель на текущее соединение
+ * @param req_cls    - указатель на освобождаемый участок памяти
+ * @return статус выполнения программы
+ */
+void request_completed (
+    void *cls,
+    struct MHD_Connection *connection,
+    void **req_cls,
+    enum MHD_RequestTerminationCode toe
+) {
+    /* Очистка памяти */
+    free(*req_cls);
+    *req_cls = NULL;
+}
+
+/**
  * @brief Функция обработка запроса по HTTP протоколу
  * 
  * @param cls              - указатель на данные, переданные программой
@@ -155,79 +177,93 @@ enum MHD_Result reply (
     void **req_cls
 ) {
     enum MHD_Result status_reply = MHD_YES;
-    static buffer_t buffer_reply = {.data_size = 0, .status = MHD_HTTP_OK};
+    buffer_t *buffer_reply = *req_cls;
 
     printf("method = %s, url = %s\n", method, url);
     
-    /* Запрос на чтение счётчика */
-    if ( (strcmp(method, "GET") == 0) && (strcmp(url, "/counter") == 0) ) {
+    do {
 
-        /* Формирование ответа */
-        char response[48];
-        snprintf(response, sizeof(response),
-        "{\"value\":%d,\"version\":%d}\n", value_get(), version_get());
-        status_reply = response_formation(connection, response, MHD_HTTP_OK);
-
-    /* Запрос на изменение значения счётчика */
-    } else if ( (strcmp(method, "POST") == 0) && (strcmp(url, "/counter/increments") == 0) ) {
-        
-        /* Пришел заголовок */
-        if ( (*upload_data_size == 0) && (*req_cls == NULL) ) {
-            *req_cls = &buffer_reply;
-            buffer_reply.data_size = 0;
-            buffer_reply.status = MHD_HTTP_OK;
-            status_reply = MHD_YES;
-        
-        /* Пришли данные */
-        } else if ( (*upload_data_size != 0) && (*req_cls != NULL) ) {
-
-            if ( (buffer_reply.data_size + *upload_data_size) <= BUFFER_REPLY_MAX ) {
-                
-                /* Считывание данных */
-                for ( size_t i = 0; i < *upload_data_size; i++ ) {
-                    buffer_reply.data[i + buffer_reply.data_size] = *(upload_data + i);
-                }
-
-                /* Расчёт количества принятых данных */
-                buffer_reply.data_size += *upload_data_size;
-
-            } else {
-                buffer_reply.status = MHD_HTTP_CONTENT_TOO_LARGE;
-            }
-
-            *upload_data_size = 0;
-            status_reply = MHD_YES;
-
-        /* Приняты все данные */
-        } else if ( (*upload_data_size == 0) && (*req_cls != NULL) ) {
-
-            /* Получение необходимых данных из JSON формата */
-            int value = 0;
-            json_t *data_json = json_loadb(buffer_reply.data, buffer_reply.data_size, 0, NULL);
-            if ( buffer_reply.status == MHD_HTTP_OK ) {
-                buffer_reply.status = json_parsing(data_json, "delta", &value);
-            }
-            json_decref(data_json);
-
-            /* Обработка данных */
-            if ( buffer_reply.status == MHD_HTTP_OK ) {
-                buffer_reply.status = value_add(value);
-            }
+        /* Запрос на чтение счётчика */
+        if ( (strcmp(method, "GET") == 0) && (strcmp(url, "/counter") == 0) ) {
 
             /* Формирование ответа */
             char response[48];
+            pthread_mutex_lock(&counter_mutex);
             snprintf(response, sizeof(response),
             "{\"value\":%d,\"version\":%d}\n", value_get(), version_get());
-            status_reply = response_formation(connection, response, buffer_reply.status);
+            pthread_mutex_unlock(&counter_mutex);
+            status_reply = response_formation(connection, response, MHD_HTTP_OK);
 
-        /* Некорректный запрос */
+        /* Запрос на изменение значения счётчика */
+        } else if ( (strcmp(method, "POST") == 0) && (strcmp(url, "/counter/increments") == 0) ) {
+
+            /* Пришел заголовок */
+            if ( (*upload_data_size == 0) && (*req_cls == NULL) ) {
+
+                /* Выделение памяти для одного клиента */
+                buffer_reply = calloc(1, sizeof(buffer_t));
+                if ( buffer_reply == NULL ) {
+                    status_reply = MHD_NO;
+                    break;
+                }
+                *req_cls = buffer_reply;
+                buffer_reply->status = MHD_HTTP_OK;
+                status_reply = MHD_YES;
+            
+            /* Пришли данные */
+            } else if ( (*upload_data_size != 0) && (*req_cls != NULL) ) {
+
+                if ( (buffer_reply->data_size + *upload_data_size) <= BUFFER_REPLY_MAX ) {
+
+                    /* Считывание данных */
+                    for ( size_t i = 0; i < *upload_data_size; i++ ) {
+                        buffer_reply->data[i + buffer_reply->data_size] = *(upload_data + i);
+                    }
+
+                    /* Расчёт количества принятых данных */
+                    buffer_reply->data_size += *upload_data_size;
+
+                } else {
+                    buffer_reply->status = MHD_HTTP_CONTENT_TOO_LARGE;
+                }
+
+                *upload_data_size = 0;
+                status_reply = MHD_YES;
+
+            /* Приняты все данные */
+            } else if ( (*upload_data_size == 0) && (*req_cls != NULL) ) {
+
+                /* Получение необходимых данных из JSON формата */
+                int value = 0;
+                json_t *data_json = json_loadb(buffer_reply->data, buffer_reply->data_size, 0, NULL);
+                if ( buffer_reply->status == MHD_HTTP_OK ) {
+                    buffer_reply->status = json_parsing(data_json, "delta", &value);
+                }
+                json_decref(data_json);
+
+                /* Обработка данных */
+                pthread_mutex_lock(&counter_mutex);
+                if ( buffer_reply->status == MHD_HTTP_OK ) {
+                    buffer_reply->status = value_add(value);
+                }
+
+                /* Формирование ответа */
+                char response[48];
+                snprintf(response, sizeof(response),
+                "{\"value\":%d,\"version\":%d}\n", value_get(), version_get());
+                pthread_mutex_unlock(&counter_mutex);
+                status_reply = response_formation(connection, response, buffer_reply->status);
+
+            /* Некорректный запрос */
+            } else {
+                status_reply = MHD_NO;
+            }
+
         } else {
             status_reply = MHD_NO;
         }
 
-    } else {
-        status_reply = MHD_NO;
-    }
+    } while ( 0 );
 
     return status_reply;
 }

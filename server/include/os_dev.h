@@ -5,6 +5,11 @@
 #define ERROR              ( -1 )
 #define ERROR_READ_CONSOLE ( -10 )
 
+#define CYCLE_BREAK(state) \
+    if ( state != 0 ) {    \
+        break;             \
+    }                      \
+
 typedef int error_t;
 
 #endif
